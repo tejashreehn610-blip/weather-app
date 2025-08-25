@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Open Weather App</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap">
+    <style>
+        body {
+            font-family: 'Inter', sans-serif;
+            background-color: #e2e8f0;
+        }
+        .capitalize {
+            text-transform: capitalize;
+        }
+        .hidden {
+            display: none;
+        }
+    </style>
+</head>
+<body class="bg-gray-100 flex items-center justify-center min-h-screen p-4">
+
+    <div class="bg-white p-8 rounded-xl shadow-lg w-full max-w-md">
+        <h1 class="text-3xl font-bold text-gray-800 text-center mb-6">Open Weather App</h1>
+
+        <form id="myform" class="flex flex-col sm:flex-row gap-4 mb-6">
+            <input type="text" id="city" required placeholder="Enter city name..."
+                   class="flex-grow p-3 rounded-lg border-2 border-gray-300 focus:outline-none focus:ring-2 focus:ring-blue-500 transition-all duration-300" />
+            <button type="submit"
+                    class="p-3 bg-blue-600 text-white font-semibold rounded-lg shadow-md hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-opacity-50 transition-all duration-300">
+                Get Weather
+            </button>
+        </form>
+
+        <div id="weather-wrapper" class="hidden text-gray-700">
+            <div id="loading" class="text-center font-medium text-gray-500">Loading...</div>
+            <div id="error-message" class="hidden text-center text-red-600 font-semibold mt-4"></div>
+
+            <div id="weather-content" class="hidden">
+                <div class="flex items-center justify-center mb-4">
+                    <img id="weather-icon" src="" alt="Weather Icon" class="w-16 h-16 mr-2" onerror="this.onerror=null;this.src='https://placehold.co/64x64/E2E8F0/94A3B8?text=N/A';" />
+                    <h2 id="weather-place" class="text-2xl font-bold text-gray-800"></h2>
+                </div>
+
+                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <p class="text-sm font-semibold text-gray-500">Temperature</p>
+                        <p class="text-xl font-medium"><span id="weather-temperature"></span></p>
+                        <p class="text-xs text-gray-400">
+                            (<span id="weather-min-temperature"></span> - <span id="weather-max-temperature"></span>)
+                        </p>
+                    </div>
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <p class="text-sm font-semibold text-gray-500">Description</p>
+                        <p class="text-xl font-medium capitalize" id="weather-description"></p>
+                    </div>
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <p class="text-sm font-semibold text-gray-500">Humidity</p>
+                        <p class="text-xl font-medium"><span id="weather-humidity"></span></p>
+                    </div>
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <p class="text-sm font-semibold text-gray-500">Wind Speed</p>
+                        <p class="text-xl font-medium"><span id="weather-wind-speed"></span></p>
+                    </div>
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <p class="text-sm font-semibold text-gray-500">Sunrise</p>
+                        <p class="text-xl font-medium"><span id="weather-sunrise"></span></p>
+                    </div>
+                    <div class="bg-gray-100 p-4 rounded-lg">
+                        <p class="text-sm font-semibold text-gray-500">Sunset</p>
+                        <p class="text-xl font-medium"><span id="weather-sunset"></span></p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        // Wait for the DOM to be fully loaded
+        document.addEventListener('DOMContentLoaded', () => {
+            const form = document.getElementById('myform');
+            const cityInput = document.getElementById('city');
+            const weatherWrapper = document.getElementById('weather-wrapper');
+            const weatherContent = document.getElementById('weather-content');
+            const loadingIndicator = document.getElementById('loading');
+            const errorMessage = document.getElementById('error-message');
+
+            // Add an event listener to the form's submit event
+            form.addEventListener('submit', async (e) => {
+                // Prevent the default form submission behavior (page reload)
+                e.preventDefault();
+                const city = cityInput.value.trim();
+                if (city) {
+                    await getWeather(city);
+                }
+            });
+
+            /**
+             * Fetches weather data for a given city from the OpenWeatherMap API.
+             * @param {string} city - The name of the city.
+             */
+            const getWeather = async (city) => {
+                const apiKey = "b8e46927f922ca0ec33b7cd67e687e05"; // This is the API key you provided.
+                const apiUrl = `https://api.openweathermap.org/data/2.5/weather?q=${city}&appid=${apiKey}&units=metric`;
+
+                // Show the weather wrapper and loading indicator, hide previous content and errors
+                weatherWrapper.classList.remove('hidden');
+                loadingIndicator.classList.remove('hidden');
+                weatherContent.classList.add('hidden');
+                errorMessage.classList.add('hidden');
+
+                try {
+                    // Fetch the data from the API
+                    const response = await fetch(apiUrl);
+                    
+                    // Check if the response is successful
+                    if (!response.ok) {
+                        if (response.status === 404) {
+                            throw new Error(`The city "${city}" was not found. Please check the spelling.`);
+                        }
+                        if (response.status === 401) {
+                            throw new Error('Invalid API key. Please check your key from OpenWeatherMap.');
+                        }
+                        throw new Error('Something went wrong. Please try again later.');
+                    }
+                    
+                    // Parse the JSON data
+                    const data = await response.json();
+
+                    // Update the DOM with the new weather data
+                    updateWeatherUI(data);
+
+                } catch (error) {
+                    // Display the error message to the user
+                    errorMessage.textContent = error.message;
+                    errorMessage.classList.remove('hidden');
+                    console.error('API fetch error:', error);
+                } finally {
+                    // Hide the loading indicator
+                    loadingIndicator.classList.add('hidden');
+                }
+            };
+
+            /**
+             * Updates the UI elements with the fetched weather data.
+             * @param {object} data - The weather data object from the API.
+             */
+            const updateWeatherUI = (data) => {
+                // Get elements
+                const iconElement = document.getElementById('weather-icon');
+                const placeElement = document.getElementById('weather-place');
+                const tempElement = document.getElementById('weather-temperature');
+                const minTempElement = document.getElementById('weather-min-temperature');
+                const maxTempElement = document.getElementById('weather-max-temperature');
+                const descElement = document.getElementById('weather-description');
+                const humidityElement = document.getElementById('weather-humidity');
+                const windSpeedElement = document.getElementById('weather-wind-speed');
+                const sunriseElement = document.getElementById('weather-sunrise');
+                const sunsetElement = document.getElementById('weather-sunset');
+                
+                // Get the icon URL
+                const iconCode = data.weather[0].icon;
+                const iconUrl = `https://openweathermap.org/img/wn/${iconCode}@2x.png`;
+                iconElement.src = iconUrl;
+                iconElement.alt = data.weather[0].description;
+
+                // Update text content
+                placeElement.textContent = `${data.name}, ${data.sys.country}`;
+                tempElement.textContent = `${Math.round(data.main.temp)}°C`;
+                minTempElement.textContent = `${Math.round(data.main.temp_min)}°C`;
+                maxTempElement.textContent = `${Math.round(data.main.temp_max)}°C`;
+                descElement.textContent = data.weather[0].description;
+                humidityElement.textContent = `${data.main.humidity}%`;
+                windSpeedElement.textContent = `${data.wind.speed} m/s`;
+
+                // Convert Unix timestamps to readable times
+                const sunriseTime = new Date(data.sys.sunrise * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+                const sunsetTime = new Date(data.sys.sunset * 1000).toLocaleTimeString('en-US', { hour: '2-digit', minute: '2-digit' });
+
+                sunriseElement.textContent = sunriseTime;
+                sunsetElement.textContent = sunsetTime;
+
+                // Show the weather content
+                weatherContent.classList.remove('hidden');
+            };
+        });
+    </script>
+
+</body>
+</html>
